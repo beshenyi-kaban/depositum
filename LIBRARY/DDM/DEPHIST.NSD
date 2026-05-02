@@ -1,0 +1,19 @@
+* DDM - DEPHIST  (deposit event history, append-only)
+* DB 012 FILE 072
+*
+T L DB Name              F Length S D  Remark
+- - -- ----------------- - ------ - -  -------------------------------
+  1    HIST-SEQ          P      12      /* DESCRIPTOR  monotonic
+  1    DEPOSIT-ID        A      12      /* DESCRIPTOR
+  1    EVENT-DATE        D
+  1    EVENT-TS          T
+  1    EVENT-TYPE        A       4      /* OPEN/ACCR/CAPL/PART/MATR/ROLL/EWDR/CLOS
+  1    AMOUNT            P      11.4
+  1    CCY               A       3
+  1    BAL-AFTER         P      11.4    /* running principal+accrued in CCY
+  1    USER-ID           A       8
+  1    REF-DOC           A      20      /* batch ID or teller ticket
+  1    NARRATIVE         A      60
+  1    PREV-HASH         A      40
+  1    THIS-HASH         A      40
+* end of DDM

@@ -1,0 +1,88 @@
+************************************************************************
+* FXCONV  -  Convert an amount between two currencies using the daily
+*            ECB reference fix.
+*
+* CALLNAT 'FXCONV' #AMT #FROM-CCY #TO-CCY #VAL-DT #SIDE #OUT-AMT #RC
+*
+* #SIDE  - 'B' use bid, 'A' use ask, 'M' use mid (default 'M')
+*
+* The FXRATE file stores rates as 1 BASE-CCY = QUOTE-CCY * RATE.
+* If the requested pair is stored inverted, this routine looks up the
+* inverse and computes 1 / rate transparently.
+*
+* If no FX rate is found for #VAL-DT, the routine falls back to the
+* most recent rate within 4 calendar days (covers weekends + holidays).
+*
+* Author : P.MENDEZ 2024-12-03
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #AMT                 (P15.4)
+1 #FROM-CCY            (A3)
+1 #TO-CCY              (A3)
+1 #VAL-DT              (D)
+1 #SIDE                (A1)
+1 #OUT-AMT             (P15.4)
+1 #RC                  (N4)
+LOCAL
+1 FX VIEW OF FXRATE
+  2 BASE-CCY
+  2 QUOTE-CCY
+  2 RATE-DATE
+  2 BID
+  2 ASK
+  2 MID
+1 #RATE                (P3.6)
+1 #LOOK-DT             (D)
+1 #TRIES               (I2)
+1 #FOUND               (L)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#RC := #RC-OK
+#FOUND := FALSE
+IF #FROM-CCY = #TO-CCY
+  #OUT-AMT := #AMT
+  ESCAPE ROUTINE
+END-IF
+*
+#LOOK-DT := #VAL-DT
+FOR #TRIES = 1 TO 4
+  /* direct quotation                                                 */
+  FIND (1) FX WITH BASE-CCY = #FROM-CCY AND QUOTE-CCY = #TO-CCY
+                   AND RATE-DATE = #LOOK-DT
+    #FOUND := TRUE
+    DECIDE ON FIRST VALUE OF #SIDE
+      VALUE 'B'  #RATE := BID
+      VALUE 'A'  #RATE := ASK
+      NONE       #RATE := MID
+    END-DECIDE
+    #OUT-AMT := #AMT * #RATE
+  END-FIND
+  IF #FOUND
+    ESCAPE ROUTINE
+  END-IF
+  /* inverse quotation                                                */
+  FIND (1) FX WITH BASE-CCY = #TO-CCY AND QUOTE-CCY = #FROM-CCY
+                   AND RATE-DATE = #LOOK-DT
+    #FOUND := TRUE
+    DECIDE ON FIRST VALUE OF #SIDE
+      VALUE 'B'  #RATE := ASK         /* invert side */
+      VALUE 'A'  #RATE := BID
+      NONE       #RATE := MID
+    END-DECIDE
+    IF #RATE = 0
+      #RC := #RC-NO-FX
+      ESCAPE ROUTINE
+    END-IF
+    #OUT-AMT := #AMT / #RATE
+  END-FIND
+  IF #FOUND
+    ESCAPE ROUTINE
+  END-IF
+  #LOOK-DT := #LOOK-DT - 1
+END-FOR
+*
+#RC := #RC-NO-FX
+*
+END

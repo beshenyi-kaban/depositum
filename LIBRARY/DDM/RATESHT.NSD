@@ -1,0 +1,18 @@
+* DDM - RATESHT (interest rate sheet by product/tenor/band)
+* DB 012 FILE 080
+*
+T L DB Name              F Length S D  Remark
+- - -- ----------------- - ------ - -  -------------------------------
+  1    PRODUCT-CODE      A       6      /* DESCRIPTOR (SUPER with EFF-FROM)
+  1    CCY               A       3
+  1    TENOR-MONTHS      N       3      /* 0 = call/no fixed tenor
+  1    BAND-MIN          P      11.2    /* principal floor
+  1    BAND-MAX          P      11.2    /* principal ceiling (inclusive)
+  1    EFF-FROM          D              /* DESCRIPTOR
+  1    EFF-TO            D              /* hi-date 9999-12-31 if open
+  1    NOMINAL-RATE      P       3.5
+  1    DAYCNT-CONV       A       2
+  1    COMPOUND-FREQ     N       2
+  1    SET-BY-USER       A       8
+  1    SET-TS            T
+* end of DDM

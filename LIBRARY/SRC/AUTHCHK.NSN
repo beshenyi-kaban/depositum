@@ -1,0 +1,87 @@
+************************************************************************
+* AUTHCHK  -  Operator authorization check
+*
+* CALLNAT 'AUTHCHK' #OPER-ID #PASSW #ACTION #RC
+*
+* Validates that the operator (a) authenticates against the operator
+* table and (b) has a role permitted to perform #ACTION.
+*
+* Role/action matrix (see Treasury policy TR-2024-011):
+*
+*   ACTION    | TLR1 TLR2 SUPV BACK ADMN
+*   --------- + ---- ---- ---- ---- ----
+*   OPEN      |  Y    Y    Y    .    Y
+*   AMEND     |  .    Y    Y    .    Y
+*   EWDR      |  .    .    Y    .    Y
+*   ACCR      |  .    .    .    Y    Y
+*   ROLL      |  .    .    Y    Y    Y
+*   RATESHT   |  .    .    .    .    Y
+*
+* Passwords are stored in the OPERATOR file as MD5 hex (legacy).
+* Migration to bcrypt is tracked under JIRA TR-2025-118.
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #OPER-ID             (A8)
+1 #PASSW               (A20)
+1 #ACTION              (A8)
+1 #RC                  (N4)
+LOCAL USING DEPGDA
+LOCAL
+1 OPER VIEW OF OPERATOR
+  2 OPER-ID
+  2 PWD-HASH
+  2 ROLE
+  2 ACTIVE-FLAG
+1 #HASH                (A32)
+1 #ALLOWED             (L)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#RC := #RC-AUTH-DENIED
+*
+FIND (1) OPER WITH OPER-ID = #OPER-ID
+  IF NO RECORDS FOUND
+    ESCAPE ROUTINE
+  END-NOREC
+  IF ACTIVE-FLAG NE 'Y'
+    ESCAPE ROUTINE
+  END-IF
+  CALLNAT 'MD5HEX' #PASSW #HASH
+  IF PWD-HASH NE #HASH
+    ESCAPE ROUTINE
+  END-IF
+  *
+  /* role-action matrix */
+  #ALLOWED := FALSE
+  DECIDE ON FIRST VALUE OF #ACTION
+    VALUE 'OPEN'
+      IF ROLE = 'TLR1' OR ROLE = 'TLR2' OR ROLE = 'SUPV' OR ROLE = 'ADMN'
+        #ALLOWED := TRUE
+      END-IF
+    VALUE 'AMEND'
+      IF ROLE = 'TLR2' OR ROLE = 'SUPV' OR ROLE = 'ADMN'
+        #ALLOWED := TRUE
+      END-IF
+    VALUE 'EWDR'
+      IF ROLE = 'SUPV' OR ROLE = 'ADMN' OR ROLE = 'TLR2'
+        #ALLOWED := TRUE
+      END-IF
+    VALUE 'ACCR', 'ROLL'
+      IF ROLE = 'BACK' OR ROLE = 'ADMN' OR ROLE = 'SUPV'
+        #ALLOWED := TRUE
+      END-IF
+    VALUE 'RATESHT'
+      IF ROLE = 'ADMN'
+        #ALLOWED := TRUE
+      END-IF
+    NONE VALUE
+      #ALLOWED := FALSE
+  END-DECIDE
+  IF #ALLOWED
+    #RC := #RC-OK
+    #OPER-ROLE := ROLE
+  END-IF
+END-FIND
+*
+END

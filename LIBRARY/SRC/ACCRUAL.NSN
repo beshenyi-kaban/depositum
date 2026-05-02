@@ -1,0 +1,97 @@
+************************************************************************
+* ACCRUAL - Daily interest accrual for a single deposit.
+*
+* Computes interest from #DEPOSIT-REC.LAST-ACCR-DT through #BUSINESS-DATE
+* (inclusive of the business date, exclusive of the last-accrual date,
+* per ISO 9362 deposit-side convention) and updates the master.
+*
+* Posts an ACCR event to DEPHIST and a debit/credit pair to the GL via
+* POSTGL. The principal is never touched here; only ACCRUED-INT moves.
+*
+* CALLNAT 'ACCRUAL' #DEPOSIT-REC #ACCR-RESULT #RC
+*
+* Author : P.MENDEZ  2024-09-30
+* History: 2025-01-18 J.HALLER  use unrounded accrual to avoid drift
+*          2025-07-04 P.MENDEZ  skip when LAST-ACCR-DT = #BUSINESS-DATE
+************************************************************************
+DEFINE DATA
+PARAMETER USING DTYPES
+PARAMETER
+1 #RC                  (N4)
+LOCAL USING DEPGDA
+LOCAL
+1 DEPOSIT VIEW OF DEPOSIT
+  2 DEPOSIT-ID
+  2 PRINCIPAL
+  2 ACCRUED-INT
+  2 INT-RATE
+  2 DAYCNT-CONV
+  2 COMPOUND-FREQ
+  2 LAST-ACCR-DATE
+  2 STATUS
+  2 CCY
+  2 LAST-UPD-USER
+  2 LAST-UPD-TS
+1 #INT-RAW             (P11.4)
+1 #INT-RND             (P9.2)
+1 #FROM-DT             (D)
+INCLUDE ERRCDS
+INCLUDE CONST
+END-DEFINE
+*
+#RC := #RC-OK
+*
+IF #DEP-ID = ' '
+  #RC := #RC-INVALID-AMT
+  ESCAPE ROUTINE
+END-IF
+*
+* business-date guard -- frozen / closed deposits accrue nothing
+IF #STATUS = 'F' OR #STATUS = 'C'
+  #RC := #RC-FROZEN
+  ESCAPE ROUTINE
+END-IF
+*
+* If we have already accrued for today, do nothing.
+IF #LAST-ACCR-DT = #BUSINESS-DATE
+  ESCAPE ROUTINE
+END-IF
+*
+#FROM-DT := #LAST-ACCR-DT
+*
+CALLNAT 'INTRSTC'
+        #PRINCIPAL                     /* base for interest */
+        #RATE
+        #DC-CONV
+        #CMP-FREQ
+        #FROM-DT
+        #BUSINESS-DATE
+        #CCY
+        #INT-RAW
+        #RC
+IF #RC NE #RC-OK
+  ESCAPE ROUTINE
+END-IF
+*
+#ACCR-RESULT.#INT-AMT := #INT-RAW
+#ACCR-RESULT.#DAYS    := #BUSINESS-DATE - #FROM-DT
+*
+* round for GL booking only; master keeps full precision
+CALLNAT 'ROUND' #INT-RAW #CCY #INT-RND #RC
+#ACCR-RESULT.#INT-AMT-RND := #INT-RND
+*
+* ----- update master --------------------------------------------------
+FIND (1) DEPOSIT WITH DEPOSIT-ID = #DEP-ID
+  ACCRUED-INT     := ACCRUED-INT + #INT-RAW
+  LAST-ACCR-DATE  := #BUSINESS-DATE
+  LAST-UPD-USER   := #SYS-USER
+  LAST-UPD-TS     := *TIMESTMP
+  UPDATE
+END-FIND
+END OF TRANSACTION
+*
+* ----- write history & post GL ---------------------------------------
+CALLNAT 'AUDITLG' #DEP-ID #EV-ACCR #INT-RND #CCY 'DAILY ACCRUAL' #RC
+CALLNAT 'POSTGL'  #DEP-ID #EV-ACCR #INT-RND #CCY #RC
+*
+END

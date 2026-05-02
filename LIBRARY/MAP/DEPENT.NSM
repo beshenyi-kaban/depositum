@@ -1,0 +1,19 @@
+* MAP - DEPENT (Deposit entry / amendment screen)
+* Generated 2024-07-19 by P.MENDEZ
+*
+*       1         2         3         4         5         6         7
+*-------+---------+---------+---------+---------+---------+---------+--
+*       DEPOSITUM  -  Term Deposit Entry / Amend         &DATE  &TIME
+*-------+---------+---------+---------+---------+---------+---------+--
+*  Deposit ID ........ [#DEP-ID...........]
+*  Customer ID ....... [#CUST-ID........]    Branch [#BRN.]
+*  Product ........... [#PROD..]            Currency [#CCY]
+*  Principal ......... [#PRINCIPAL........]
+*  Nominal rate (%) .. [#RATE........]      Compound freq [#CMP]
+*  Day-count ......... [#DC]
+*  Open date ......... [#OPEN-DT....]   Maturity date [#MAT-DT....]
+*  Auto-rollover (Y/N) [#ROLL]              Penalty (bps) [#PEN.]
+*  Early WD allowed .. [#EWD]
+*  Residency ......... [#RES]   TIN [#TIN.............]
+*
+*  PF1 Help  PF3 Exit  PF5 Save  PF8 Next  PF12 Cancel

@@ -1,0 +1,80 @@
+************************************************************************
+* AUDITLG  -  Tamper-evident audit log writer
+*
+* Appends one record to DEPHIST, computing a chained SHA-1 hash:
+*
+*     this_hash = SHA1( prev_hash || dep_id || event_ts || event_type
+*                       || amount || ccy || user_id )
+*
+* The previous hash is read from #LAST-CHAIN-HASH (DEPGDA) and updated
+* in place. On startup the chain is initialised from the most recent
+* DEPHIST record by the batch driver.
+*
+* SHA-1 is sufficient here as the chain is internal-use only and not
+* exposed externally. Collision-resistance is not required because
+* every record carries a monotonic HIST-SEQ key.
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #DEP-ID              (A12)
+1 #EVENT-TYPE          (A4)
+1 #AMOUNT              (P11.4)
+1 #CCY                 (A3)
+1 #NARRATIVE           (A60)
+1 #RC                  (N4)
+LOCAL USING DEPGDA
+LOCAL
+1 HIST VIEW OF DEPHIST
+  2 HIST-SEQ
+  2 DEPOSIT-ID
+  2 EVENT-DATE
+  2 EVENT-TS
+  2 EVENT-TYPE
+  2 AMOUNT
+  2 CCY
+  2 BAL-AFTER
+  2 USER-ID
+  2 REF-DOC
+  2 NARRATIVE
+  2 PREV-HASH
+  2 THIS-HASH
+1 #BUF                 (A250)
+1 #HASH-OUT            (A40)
+1 #NEXT-SEQ            (P12)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#RC := #RC-OK
+*
+/* derive next sequence: max(HIST-SEQ) + 1 */
+#NEXT-SEQ := 0
+READ (1) HIST BY HIST-SEQ DESCENDING
+  #NEXT-SEQ := HIST-SEQ + 1
+END-READ
+IF #NEXT-SEQ = 0
+  #NEXT-SEQ := 1
+END-IF
+*
+COMPRESS #LAST-CHAIN-HASH #DEP-ID *TIMESTMP #EVENT-TYPE
+         #AMOUNT #CCY #SYS-USER INTO #BUF LEAVING NO
+*
+CALLNAT 'SHA1HEX' #BUF #HASH-OUT
+*
+HIST-SEQ    := #NEXT-SEQ
+DEPOSIT-ID  := #DEP-ID
+EVENT-DATE  := #BUSINESS-DATE
+EVENT-TS    := *TIMESTMP
+EVENT-TYPE  := #EVENT-TYPE
+AMOUNT      := #AMOUNT
+CCY         := #CCY
+USER-ID     := #SYS-USER
+NARRATIVE   := #NARRATIVE
+PREV-HASH   := #LAST-CHAIN-HASH
+THIS-HASH   := #HASH-OUT
+*
+STORE HIST
+END OF TRANSACTION
+*
+#LAST-CHAIN-HASH := #HASH-OUT
+*
+END

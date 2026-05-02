@@ -1,0 +1,67 @@
+************************************************************************
+* TAXWHLD  -  Withholding tax on deposit interest
+*
+* CALLNAT 'TAXWHLD' #GROSS-INT #CCY #RESIDENCY #EXEMPT-FLAG
+*                   #WHT-AMT #RC
+*
+* Bracketed model (resident retail, EUR/national tax authority):
+*
+*    bracket          rate
+*    ----------------+------
+*       0  ..   1000   0.00
+*    1000  ..   5000   0.15
+*    5000  ..  20000   0.20
+*   20000  ..    inf   0.25
+*
+* Non-residents are taxed at a flat 30 % unless a DTT (double-tax-treaty)
+* override exists in the residency table (not modelled here).
+*
+* Tax-exempt customers (#EXEMPT-FLAG = 'Y') get #WHT-AMT = 0.
+*
+* The result is rounded to currency minor unit using ROUND.
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #GROSS-INT           (P9.2)
+1 #CCY                 (A3)
+1 #RESIDENCY           (A2)
+1 #EXEMPT-FLAG         (A1)
+1 #WHT-AMT             (P9.2)
+1 #RC                  (N4)
+LOCAL USING DEPGDA
+LOCAL
+1 #RAW                 (P11.4)
+1 #BAND                (P9.2)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#RC := #RC-OK
+#WHT-AMT := 0
+*
+IF #EXEMPT-FLAG = 'Y'
+  ESCAPE ROUTINE
+END-IF
+*
+IF #RESIDENCY NE #BANK-BIC(1:2)        /* non-resident */
+  #RAW := #GROSS-INT * 0.30
+  CALLNAT 'ROUND' #RAW #CCY #WHT-AMT #RC
+  ESCAPE ROUTINE
+END-IF
+*
+/* progressive bracket - resident */
+DECIDE FOR FIRST CONDITION
+  WHEN #GROSS-INT < 1000
+    #RAW := 0
+  WHEN #GROSS-INT < 5000
+    #RAW := ( #GROSS-INT - 1000 ) * 0.15
+  WHEN #GROSS-INT < 20000
+    #RAW := 4000 * 0.15 + ( #GROSS-INT - 5000 ) * 0.20
+  WHEN NONE
+    #RAW :=  4000 * 0.15
+          + 15000 * 0.20
+          + ( #GROSS-INT - 20000 ) * 0.25
+END-DECIDE
+*
+CALLNAT 'ROUND' #RAW #CCY #WHT-AMT #RC
+*
+END

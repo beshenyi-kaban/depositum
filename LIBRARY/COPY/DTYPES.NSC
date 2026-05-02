@@ -1,0 +1,24 @@
+* DTYPES - canonical record shapes shared by CALLNATs
+DEFINE DATA LOCAL
+1 #DEPOSIT-REC
+  2 #DEP-ID              (A12)
+  2 #CUST-ID             (A10)
+  2 #PRODUCT             (A6)
+  2 #CCY                 (A3)
+  2 #PRINCIPAL           (P9.2)
+  2 #ACCRUED             (P11.4)
+  2 #RATE                (P3.5)
+  2 #DC-CONV             (A2)
+  2 #CMP-FREQ            (N2)
+  2 #OPEN-DT             (D)
+  2 #MAT-DT              (D)
+  2 #LAST-ACCR-DT        (D)
+  2 #STATUS              (A1)
+*
+1 #ACCR-RESULT
+  2 #INT-AMT             (P11.4)      /* unrounded
+  2 #INT-AMT-RND         (P9.2)       /* rounded to currency minor unit
+  2 #DAYS                (I4)
+  2 #DCF                 (P1.10)      /* day-count fraction
+*
+END-DEFINE

@@ -1,0 +1,101 @@
+************************************************************************
+* ACRBATCH  -  Daily portfolio accrual driver
+*
+* Job step: NIGHTLY.S010
+*
+* Sequence:
+*   1. read DEPGDA (#BUSINESS-DATE pre-set by NIGHTLY.S005)
+*   2. initialise #LAST-CHAIN-HASH from latest DEPHIST.THIS-HASH
+*   3. read DEPOSIT where STATUS = 'O' physical sequence
+*   4. for each, CALLNAT 'ACCRUAL'; on RC<>0 log & continue
+*   5. write summary to DEPACC.LOG and end transaction every 100 records
+*
+* Restartable: the LAST-ACCR-DATE on the master serves as the
+* checkpoint. A re-run on the same #BUSINESS-DATE is a no-op.
+************************************************************************
+DEFINE DATA
+LOCAL USING DEPGDA
+LOCAL USING DTYPES
+LOCAL
+1 DEP VIEW OF DEPOSIT
+  2 DEPOSIT-ID
+  2 CUSTOMER-ID
+  2 PRODUCT-CODE
+  2 CCY
+  2 PRINCIPAL
+  2 ACCRUED-INT
+  2 INT-RATE
+  2 DAYCNT-CONV
+  2 COMPOUND-FREQ
+  2 OPEN-DATE
+  2 MATURITY-DATE
+  2 LAST-ACCR-DATE
+  2 STATUS
+1 LAST-HIST VIEW OF DEPHIST
+  2 HIST-SEQ
+  2 THIS-HASH
+1 #ACCR-RES            (A1) /* placeholder; reused via DTYPES PARM */
+1 #RC                  (N4)
+1 #COUNT-OK            (P9)
+1 #COUNT-FAIL          (P9)
+1 #COUNT-SKIP          (P9)
+1 #SUM-INT             (P15.2)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#SYS-USER := 'BATCH   '
+*
+/* prime the audit chain                                              */
+READ (1) LAST-HIST BY HIST-SEQ DESCENDING
+  #LAST-CHAIN-HASH := THIS-HASH
+END-READ
+*
+READ DEP PHYSICAL
+  IF STATUS NE 'O'
+    #COUNT-SKIP := #COUNT-SKIP + 1
+    ESCAPE TOP
+  END-IF
+  IF MATURITY-DATE <= #BUSINESS-DATE
+    /* matured - leave to MATPROC */
+    #COUNT-SKIP := #COUNT-SKIP + 1
+    ESCAPE TOP
+  END-IF
+  *
+  #DEP-ID    := DEPOSIT-ID
+  #CUST-ID   := CUSTOMER-ID
+  #PRODUCT   := PRODUCT-CODE
+  #CCY       := CCY
+  #PRINCIPAL := PRINCIPAL
+  #ACCRUED   := ACCRUED-INT
+  #RATE      := INT-RATE
+  #DC-CONV   := DAYCNT-CONV
+  #CMP-FREQ  := COMPOUND-FREQ
+  #OPEN-DT   := OPEN-DATE
+  #MAT-DT    := MATURITY-DATE
+  #LAST-ACCR-DT := LAST-ACCR-DATE
+  #STATUS    := STATUS
+  *
+  CALLNAT 'ACCRUAL' #DEPOSIT-REC #ACCR-RESULT #RC
+  IF #RC = #RC-OK
+    #COUNT-OK := #COUNT-OK + 1
+    #SUM-INT  := #SUM-INT + #ACCR-RESULT.#INT-AMT-RND
+  ELSE
+    #COUNT-FAIL := #COUNT-FAIL + 1
+    WRITE 'ACR-FAIL' DEPOSIT-ID '/' #RC
+  END-IF
+  *
+  IF *COUNTER MOD 100 = 0
+    END OF TRANSACTION
+  END-IF
+END-READ
+END OF TRANSACTION
+*
+WRITE NOTITLE
+  '*** DEPOSITUM daily accrual ***' /
+  'Business date : ' #BUSINESS-DATE /
+  'Accrued OK    : ' #COUNT-OK /
+  'Failed        : ' #COUNT-FAIL /
+  'Skipped       : ' #COUNT-SKIP /
+  'Sum interest  : ' #SUM-INT
+*
+END

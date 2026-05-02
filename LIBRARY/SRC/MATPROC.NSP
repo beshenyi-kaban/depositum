@@ -1,0 +1,53 @@
+************************************************************************
+* MATPROC  -  Maturity & rollover batch driver
+*
+* Job step: NIGHTLY.S020 (after S010 ACRBATCH)
+*
+* Selects all DEPOSIT rows where:
+*    STATUS       = 'O'
+*    MATURITY-DT <= #BUSINESS-DATE
+*
+* For each, calls ROLLOVR which decides between auto-rollover
+* and maturity-payout (STATUS := 'M').
+*
+* Matured deposits whose customer has no payout-instruction on file
+* are moved to STATUS 'M' for manual back-office handling.
+************************************************************************
+DEFINE DATA
+LOCAL USING DEPGDA
+LOCAL
+1 DEP VIEW OF DEPOSIT
+  2 DEPOSIT-ID
+  2 STATUS
+  2 MATURITY-DATE
+1 #RC                  (N4)
+1 #N-ROLL              (P9)
+1 #N-MAT               (P9)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#SYS-USER := 'BATCH   '
+*
+READ DEP BY MATURITY-DATE
+  IF MATURITY-DATE > #BUSINESS-DATE
+    ESCAPE BOTTOM
+  END-IF
+  IF STATUS NE 'O'
+    ESCAPE TOP
+  END-IF
+  *
+  CALLNAT 'ROLLOVR' DEPOSIT-ID #RC
+  IF #RC = #RC-OK
+    #N-ROLL := #N-ROLL + 1
+  ELSE
+    WRITE 'MAT-FAIL ' DEPOSIT-ID '/' #RC
+  END-IF
+END-READ
+END OF TRANSACTION
+*
+WRITE NOTITLE
+  '*** DEPOSITUM maturity processing ***' /
+  'Business date : ' #BUSINESS-DATE /
+  'Processed     : ' #N-ROLL
+*
+END

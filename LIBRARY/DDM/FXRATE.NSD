@@ -1,0 +1,13 @@
+* DDM - FXRATE (ECB daily fix; quoted as 1 BASE = QUOTE * RATE)
+* DB 012 FILE 081
+*
+T L DB Name              F Length S D  Remark
+- - -- ----------------- - ------ - -  -------------------------------
+  1    BASE-CCY          A       3      /* DESCRIPTOR (SUPER with QUOTE-CCY,RATE-DATE)
+  1    QUOTE-CCY         A       3
+  1    RATE-DATE         D
+  1    BID              P       3.6
+  1    ASK              P       3.6
+  1    MID              P       3.6
+  1    SOURCE            A       4      /* ECB / BLBG / RTRS
+* end of DDM

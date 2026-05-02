@@ -1,0 +1,66 @@
+************************************************************************
+* INTRSTC - Interest amount (simple or periodic compound)
+*
+* CALLNAT 'INTRSTC' #PRINCIPAL #RATE #DC-CONV #CMP-FREQ
+*                   #FROM-DT #TO-DT #CCY #INT-AMT #RC
+*
+* For simple interest (#CMP-FREQ = 0):
+*       I = P * r * t
+* For periodic compound (#CMP-FREQ in {1,2,4,12,52,365}):
+*       I = P * ( (1 + r/m) ** (m*t) - 1 )
+*
+* where t = day-count fraction returned by DAYCNT.
+*
+* The result is in the natural precision of the rate (P11.4) and is
+* NOT rounded; the caller is responsible for invoking ROUND with the
+* correct currency context if a booking amount is required.
+*
+* Author : J.HALLER  2024-08-15
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #PRINCIPAL           (P9.2)
+1 #RATE                (P3.5)
+1 #DC-CONV             (A2)
+1 #CMP-FREQ            (N2)
+1 #FROM-DT             (D)
+1 #TO-DT               (D)
+1 #CCY                 (A3)
+1 #INT-AMT             (P11.4)
+1 #RC                  (N4)
+LOCAL
+1 #DCF                 (P1.10)
+1 #DAYS                (I4)
+1 #M                   (N4)
+1 #FACTOR              (P11.10)
+1 #PERIODIC-RATE       (P3.10)
+1 #EXPONENT            (P5.5)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#RC := #RC-OK
+#INT-AMT := 0
+*
+IF #PRINCIPAL <= 0
+  #RC := #RC-INVALID-AMT
+  ESCAPE ROUTINE
+END-IF
+*
+CALLNAT 'DAYCNT' #FROM-DT #TO-DT #DC-CONV #DCF #DAYS #RC
+IF #RC NE #RC-OK
+  ESCAPE ROUTINE
+END-IF
+*
+IF #CMP-FREQ = 0
+  /* simple interest */
+  #INT-AMT := #PRINCIPAL * #RATE * #DCF
+ELSE
+  #M := #CMP-FREQ
+  #PERIODIC-RATE := #RATE / #M
+  #EXPONENT := #M * #DCF
+  /* (1 + r/m) ** (m*t) - 1                                          */
+  #FACTOR := ( 1 + #PERIODIC-RATE ) ** #EXPONENT
+  #INT-AMT := #PRINCIPAL * ( #FACTOR - 1 )
+END-IF
+*
+END

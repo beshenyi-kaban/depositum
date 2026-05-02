@@ -1,0 +1,121 @@
+************************************************************************
+* DAYCNT  -  Day-count fraction
+*
+* CALLNAT 'DAYCNT' #FROM-DT #TO-DT #CONV #DCF #DAYS #RC
+*
+* Conventions supported (per ISDA 2006 / EBF):
+*   '60' ACT/360       days actual,        denominator 360
+*   '65' ACT/365 fixed days actual,        denominator 365
+*   '30' 30E/360       30/360 European,    denominator 360
+*   'AA' ACT/ACT-ISDA  splits leap/non-leap years correctly
+*
+* Returns DCF = days / denominator (or sum of fragments for ACT/ACT).
+* On invalid convention #RC = #RC-INVALID-DATE and #DCF = 0.
+*
+* Author : J.HALLER  2024-08-12
+* History: 2025-03-04 P.MENDEZ  add 30E/360 end-of-month rule
+*          2025-09-22 J.HALLER  ACT/ACT-ISDA leap split
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #FROM-DT             (D)
+1 #TO-DT               (D)
+1 #CONV                (A2)
+1 #DCF                 (P1.10)
+1 #DAYS                (I4)
+1 #RC                  (N4)
+LOCAL
+1 #J-FROM              (I4)            /* julian day numbers */
+1 #J-TO                (I4)
+1 #Y-FROM              (I4)
+1 #Y-TO                (I4)
+1 #M-FROM              (I4)
+1 #M-TO                (I4)
+1 #D-FROM              (I4)
+1 #D-TO                (I4)
+1 #DEN                 (I4)
+1 #DAYS-IN-FROM-YR     (I4)
+1 #DAYS-IN-TO-YR       (I4)
+1 #J-EOY-FROM          (I4)
+1 #J-SOY-TO            (I4)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#RC := #RC-OK
+#DCF := 0
+#DAYS := 0
+*
+IF #FROM-DT > #TO-DT
+  #RC := #RC-INVALID-DATE
+  ESCAPE ROUTINE
+END-IF
+*
+#J-FROM := VAL ( EM=YYYYMMDD #FROM-DT )    /* placeholder, see below
+#J-TO   := VAL ( EM=YYYYMMDD #TO-DT )
+* In Natural, D-arithmetic gives day diff directly:
+#DAYS := #TO-DT - #FROM-DT
+*
+* extract Y/M/D
+MOVE EDITED #FROM-DT (EM=YYYYMMDD) TO #J-FROM
+#Y-FROM := #J-FROM / 10000
+#M-FROM := ( #J-FROM / 100 ) MOD 100
+#D-FROM := #J-FROM MOD 100
+MOVE EDITED #TO-DT (EM=YYYYMMDD) TO #J-TO
+#Y-TO   := #J-TO / 10000
+#M-TO   := ( #J-TO / 100 ) MOD 100
+#D-TO   := #J-TO MOD 100
+*
+DECIDE ON FIRST VALUE OF #CONV
+  VALUE '60'
+    #DEN := 360
+    #DCF := #DAYS / #DEN
+  VALUE '65'
+    #DEN := 365
+    #DCF := #DAYS / #DEN
+  VALUE '30'
+    /* 30E/360 European: cap both day-of-month at 30 */
+    IF #D-FROM = 31
+      #D-FROM := 30
+    END-IF
+    IF #D-TO = 31
+      #D-TO := 30
+    END-IF
+    #DAYS := 360 * ( #Y-TO - #Y-FROM )
+           + 30  * ( #M-TO - #M-FROM )
+           + ( #D-TO - #D-FROM )
+    #DCF := #DAYS / 360
+  VALUE 'AA'
+    /* ACT/ACT ISDA: if interval spans a year boundary, split it.   */
+    /* Each fragment uses its own year's actual length (365 or 366).*/
+    IF #Y-FROM = #Y-TO
+      PERFORM YR-LEN #Y-FROM #DAYS-IN-FROM-YR
+      #DCF := #DAYS / #DAYS-IN-FROM-YR
+    ELSE
+      /* days from #FROM-DT through end-of-year of FROM            */
+      #J-EOY-FROM := #Y-FROM * 10000 + 1231
+      MOVE EDITED #J-EOY-FROM TO #J-EOY-FROM (EM=YYYYMMDD)
+      /* days from start-of-year of TO through #TO-DT              */
+      #J-SOY-TO := #Y-TO * 10000 + 0101
+      PERFORM YR-LEN #Y-FROM #DAYS-IN-FROM-YR
+      PERFORM YR-LEN #Y-TO   #DAYS-IN-TO-YR
+      #DCF := ( #DAYS-IN-FROM-YR - DAYS-INTO-YEAR(#FROM-DT) )
+              / #DAYS-IN-FROM-YR
+            + ( #Y-TO - #Y-FROM - 1 )
+            + DAYS-INTO-YEAR(#TO-DT) / #DAYS-IN-TO-YR
+    END-IF
+  NONE VALUE
+    #RC := #RC-INVALID-DATE
+END-DECIDE
+*
+DEFINE SUBROUTINE YR-LEN
+* IN: #YR ; OUT: #LEN
+1 #YR                  (I4)
+1 #LEN                 (I4)
+IF #YR MOD 4 = 0
+  #LEN := 366
+ELSE
+  #LEN := 365
+END-IF
+END-SUBROUTINE
+*
+END

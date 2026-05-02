@@ -1,0 +1,29 @@
+* CONST - shared numeric / string constants
+* INCLUDED via INCLUDE CONST
+*
+* day-count conventions  (must match DDM RATESHT.DAYCNT-CONV)
+DEFINE DATA LOCAL
+1 #DC-ACT-360          (A2) INIT <'60'>
+1 #DC-ACT-365          (A2) INIT <'65'>
+1 #DC-30E-360          (A2) INIT <'30'>
+1 #DC-ACT-ACT          (A2) INIT <'AA'>
+*
+1 #BPS-PER-UNIT        (P5)   INIT <10000>     /* 1.00 = 10000 bps
+1 #DAYS-PER-YEAR-STD   (N3)   INIT <365>       /* used for 365F & ACT/ACT
+1 #DAYS-PER-YEAR-MMK   (N3)   INIT <360>       /* money-market
+1 #LEAP-DPY            (N3)   INIT <366>
+*
+1 #HI-DATE             (D)    INIT <D'9999-12-31'>
+1 #LO-DATE             (D)    INIT <D'0001-01-01'>
+*
+* event types
+1 #EV-OPEN             (A4) INIT <'OPEN'>
+1 #EV-ACCR             (A4) INIT <'ACCR'>
+1 #EV-CAPL             (A4) INIT <'CAPL'>
+1 #EV-PART             (A4) INIT <'PART'>
+1 #EV-MATR             (A4) INIT <'MATR'>
+1 #EV-ROLL             (A4) INIT <'ROLL'>
+1 #EV-EWDR             (A4) INIT <'EWDR'>
+1 #EV-CLOS             (A4) INIT <'CLOS'>
+*
+END-DEFINE

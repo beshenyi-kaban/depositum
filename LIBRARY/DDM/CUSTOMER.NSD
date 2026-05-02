@@ -1,0 +1,17 @@
+* DDM - CUSTOMER  (subset; full master in CIF library)
+* DB 011 FILE 015
+*
+T L DB Name              F Length S D  Remark
+- - -- ----------------- - ------ - -  -------------------------------
+  1    CUSTOMER-ID       A      10      /* DESCRIPTOR
+  1    SHORT-NAME        A      30
+  1    RESIDENCY         A       2
+  1    DOB               D
+  1    KYC-LEVEL         N       1      /* 0..4
+  1    PEP-FLAG          A       1
+  1    SANCTIONS-FLAG    A       1
+  1    FATCA-STATUS      A       4
+  1    CRS-REPORTABLE    A       1
+  1    PREFERRED-CCY     A       3
+  1    BLOCK-FLAG        A       1      /* Y blocks debits but not credits
+* end of DDM

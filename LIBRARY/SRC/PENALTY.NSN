@@ -1,0 +1,97 @@
+************************************************************************
+* PENALTY  -  Early-withdrawal penalty
+*
+* CALLNAT 'PENALTY' #DEP-ID #WD-AMT #WD-DT #PEN-AMT #NET-PROCEEDS #RC
+*
+* Penalty model (per Treasury policy TR-2024-007):
+*
+*   penalty = (PENALTY-BPS / 10000) * (#WD-AMT) * (remaining_term_yr)
+*
+* where remaining_term_yr is the ACT/365F fraction of the time between
+* the withdrawal date and the original maturity date.
+*
+* The net proceeds returned to the customer are:
+*
+*   net = #WD-AMT + accrued_int_on_withdrawn_portion - penalty - WHT
+*
+* Notes:
+*   - For partial withdrawals, accrued interest is allocated pro-rata
+*     on principal.
+*   - Tax withholding is computed by TAXWHLD on the gross interest
+*     portion, NOT on the principal portion.
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #DEP-ID              (A12)
+1 #WD-AMT              (P9.2)         /* withdrawn principal portion */
+1 #WD-DT               (D)
+1 #PEN-AMT             (P9.2)
+1 #NET-PROCEEDS        (P9.2)
+1 #RC                  (N4)
+LOCAL USING DEPGDA
+LOCAL
+1 DEPOSIT VIEW OF DEPOSIT
+  2 DEPOSIT-ID
+  2 PRINCIPAL
+  2 ACCRUED-INT
+  2 PENALTY-BPS
+  2 EARLY-WD-ALLOWED
+  2 MATURITY-DATE
+  2 CCY
+  2 RESIDENCY-CODE
+  2 TAX-EXEMPT-FLAG
+1 #DCF                 (P1.10)
+1 #DAYS                (I4)
+1 #ACCR-PORTION        (P11.4)
+1 #ACCR-RND            (P9.2)
+1 #WHT-AMT             (P9.2)
+1 #GROSS-INT           (P9.2)
+1 #PEN-RAW             (P11.4)
+INCLUDE ERRCDS
+INCLUDE CONST
+END-DEFINE
+*
+#RC := #RC-OK
+*
+FIND (1) DEPOSIT WITH DEPOSIT-ID = #DEP-ID
+  IF NO RECORDS FOUND
+    #RC := #RC-NOT-FOUND
+    ESCAPE ROUTINE
+  END-NOREC
+  *
+  IF EARLY-WD-ALLOWED NE 'Y'
+    #RC := #RC-EWD-NOT-ALLOWED
+    ESCAPE ROUTINE
+  END-IF
+  IF #WD-AMT > PRINCIPAL
+    #RC := #RC-INVALID-AMT
+    ESCAPE ROUTINE
+  END-IF
+  *
+  /* allocate accrued interest pro-rata on withdrawn principal */
+  #ACCR-PORTION := ACCRUED-INT * ( #WD-AMT / PRINCIPAL )
+  CALLNAT 'ROUND' #ACCR-PORTION CCY #ACCR-RND #RC
+  #GROSS-INT := #ACCR-RND
+  *
+  /* withholding tax on the interest portion only */
+  CALLNAT 'TAXWHLD' #GROSS-INT CCY RESIDENCY-CODE TAX-EXEMPT-FLAG
+                    #WHT-AMT #RC
+  *
+  /* penalty: bps * withdrawn principal * remaining-term (ACT/365F)  */
+  CALLNAT 'DAYCNT' #WD-DT MATURITY-DATE #DC-ACT-365 #DCF #DAYS #RC
+  #PEN-RAW := ( PENALTY-BPS / #BPS-PER-UNIT ) * #WD-AMT * #DCF
+  CALLNAT 'ROUND' #PEN-RAW CCY #PEN-AMT #RC
+  *
+  #NET-PROCEEDS := #WD-AMT + #GROSS-INT - #PEN-AMT - #WHT-AMT
+  *
+  /* update master: reduce principal & accrued                       */
+  PRINCIPAL    := PRINCIPAL    - #WD-AMT
+  ACCRUED-INT  := ACCRUED-INT  - #ACCR-PORTION
+  UPDATE
+END-FIND
+END OF TRANSACTION
+*
+CALLNAT 'AUDITLG' #DEP-ID #EV-EWDR #NET-PROCEEDS CCY 'EARLY WD' #RC
+CALLNAT 'POSTGL'  #DEP-ID #EV-EWDR #NET-PROCEEDS CCY #RC
+*
+END

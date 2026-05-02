@@ -1,0 +1,50 @@
+************************************************************************
+* TESTACR  -  smoke tests for ACCRUAL / DAYCNT / INTRSTC / ROUND
+*
+* Run under NUTH (NaturalONE test harness):
+*    NUTH RUN DEPOSITUM TESTACR
+*
+* The numbers below were validated against an Excel reference book
+* maintained by the Treasury middle office (see TR-2024 model docs).
+************************************************************************
+DEFINE DATA
+LOCAL
+1 #DCF                 (P1.10)
+1 #DAYS                (I4)
+1 #RC                  (N4)
+1 #INT                 (P11.4)
+1 #OUT                 (P15.4)
+END-DEFINE
+*
+* --- DAYCNT ACT/360 : 31 days @ 1y => 31/360 = 0.08611...
+CALLNAT 'DAYCNT' D'2025-01-01' D'2025-02-01' '60' #DCF #DAYS #RC
+WRITE 'ACT/360 31d   ' #DCF '   expected 0.0861111'
+*
+* --- DAYCNT 30E/360 : 31-Jan -> 31-Mar => 60/360
+CALLNAT 'DAYCNT' D'2025-01-31' D'2025-03-31' '30' #DCF #DAYS #RC
+WRITE '30E/360 2m    ' #DCF '   expected 0.1666667'
+*
+* --- DAYCNT ACT/ACT-ISDA across leap year (2024)
+CALLNAT 'DAYCNT' D'2023-07-01' D'2025-07-01' 'AA' #DCF #DAYS #RC
+WRITE 'ACT/ACT 2y    ' #DCF '   expected 2.0000000'
+*
+* --- INTRSTC simple : 100,000 @ 4 % ACT/360 for 90 days
+*     I = 100000 * 0.04 * 90/360 = 1000.00
+CALLNAT 'INTRSTC' 100000.00 0.04 '60' 0
+                  D'2025-01-01' D'2025-04-01' 'EUR' #INT #RC
+WRITE 'simple 90d    ' #INT '   expected 1000.0000'
+*
+* --- INTRSTC compound : 100,000 @ 4 % monthly for 1y
+*     I = 100000 * ((1 + 0.04/12)^12 - 1)
+CALLNAT 'INTRSTC' 100000.00 0.04 '65' 12
+                  D'2025-01-01' D'2026-01-01' 'EUR' #INT #RC
+WRITE 'cmp m12 1y    ' #INT '   expected ~4074.1543'
+*
+* --- ROUND banker's : 1.005 EUR -> 1.00 (round to even)
+CALLNAT 'ROUND' 1.005 'EUR' #OUT #RC
+WRITE 'round 1.005   ' #OUT '   expected 1.00'
+* --- ROUND banker's : 1.015 EUR -> 1.02
+CALLNAT 'ROUND' 1.015 'EUR' #OUT #RC
+WRITE 'round 1.015   ' #OUT '   expected 1.02'
+*
+END

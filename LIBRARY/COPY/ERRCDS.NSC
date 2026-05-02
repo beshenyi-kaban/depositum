@@ -1,0 +1,18 @@
+* ERRCDS - return codes
+DEFINE DATA LOCAL
+1 #RC-OK                (N4) INIT <0000>
+1 #RC-NOT-FOUND         (N4) INIT <0404>
+1 #RC-AUTH-DENIED       (N4) INIT <0403>
+1 #RC-INVALID-DATE      (N4) INIT <1010>
+1 #RC-INVALID-CCY       (N4) INIT <1020>
+1 #RC-INVALID-AMT       (N4) INIT <1030>
+1 #RC-NO-RATE           (N4) INIT <1040>
+1 #RC-NO-FX             (N4) INIT <1041>
+1 #RC-FROZEN            (N4) INIT <1100>
+1 #RC-EWD-NOT-ALLOWED   (N4) INIT <1110>
+1 #RC-OVERFLOW          (N4) INIT <1200>
+1 #RC-DB-LOCK           (N4) INIT <2001>
+1 #RC-DB-IO             (N4) INIT <2002>
+1 #RC-CHAIN-BROKEN      (N4) INIT <2100>
+1 #RC-INTERNAL          (N4) INIT <9999>
+END-DEFINE

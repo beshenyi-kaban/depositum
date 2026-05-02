@@ -1,0 +1,68 @@
+************************************************************************
+* ROUND  -  Round an unscaled amount to a currency's minor unit
+*
+* CALLNAT 'ROUND' #AMT-IN #CCY #AMT-OUT #RC
+*
+* Uses banker's rounding (half-to-even) per ISO 4217 / ISDA settlement
+* convention, except for currencies in the half-up override list
+* (see #ROUND-MODE / DEPGDA).
+*
+* Currencies and their minor units:
+*    JPY HUF KRW CLP ISK         -> 0
+*    KWD BHD JOD OMR TND         -> 3
+*    everything else             -> 2
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #AMT-IN              (P15.6)
+1 #CCY                 (A3)
+1 #AMT-OUT             (P15.4)
+1 #RC                  (N4)
+LOCAL USING DEPGDA
+LOCAL
+1 #SCALE               (P5)
+1 #SCALED              (P15.6)
+1 #INT                 (P15.0)
+1 #FRAC                (P5.6)
+1 #SIGN                (I2)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#RC := #RC-OK
+*
+DECIDE ON FIRST VALUE OF #CCY
+  VALUE 'JPY','HUF','KRW','CLP','ISK'
+    #MINOR-UNITS := 0
+  VALUE 'KWD','BHD','JOD','OMR','TND'
+    #MINOR-UNITS := 3
+  NONE VALUE
+    #MINOR-UNITS := 2
+END-DECIDE
+*
+#SCALE := 10 ** #MINOR-UNITS
+#SCALED := #AMT-IN * #SCALE
+*
+IF #SCALED < 0
+  #SIGN := -1
+  #SCALED := -1 * #SCALED
+ELSE
+  #SIGN := 1
+END-IF
+*
+#INT  := #SCALED                       /* truncates toward zero */
+#FRAC := #SCALED - #INT
+*
+IF #FRAC > 0.5
+  #INT := #INT + 1
+ELSE
+  IF #FRAC = 0.5
+    /* banker's: round to even */
+    IF #INT MOD 2 = 1
+      #INT := #INT + 1
+    END-IF
+  END-IF
+END-IF
+*
+#AMT-OUT := #SIGN * #INT / #SCALE
+*
+END

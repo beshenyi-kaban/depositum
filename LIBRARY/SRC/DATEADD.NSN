@@ -1,0 +1,80 @@
+************************************************************************
+* DATEADD  -  Calendar arithmetic with month-end roll convention
+*
+* CALLNAT 'DATEADD' #BASE-DT #N #UNIT #OUT-DT #RC
+*
+* #UNIT  'D' days  'M' months  'Y' years
+*
+* For 'M' / 'Y', the day-of-month is preserved unless it would land on
+* a non-existent date (e.g. 31-Jan + 1M); in that case it is rolled to
+* the last valid day of the resulting month (modified-following-EOM).
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #BASE-DT             (D)
+1 #N                   (I4)
+1 #UNIT                (A1)
+1 #OUT-DT              (D)
+1 #RC                  (N4)
+LOCAL
+1 #YYYYMMDD            (N8)
+1 #Y                   (I4)
+1 #M                   (I4)
+1 #D                   (I4)
+1 #DAYS-IN-M           (I2)
+1 #TMP                 (N8)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#RC := #RC-OK
+*
+DECIDE ON FIRST VALUE OF #UNIT
+  VALUE 'D'
+    #OUT-DT := #BASE-DT + #N
+  VALUE 'M' 'Y'
+    MOVE EDITED #BASE-DT (EM=YYYYMMDD) TO #YYYYMMDD
+    #Y := #YYYYMMDD / 10000
+    #M := ( #YYYYMMDD / 100 ) MOD 100
+    #D := #YYYYMMDD MOD 100
+    IF #UNIT = 'Y'
+      #Y := #Y + #N
+    ELSE
+      #M := #M + #N
+      WHILE #M > 12
+        #M := #M - 12
+        #Y := #Y + 1
+      END-WHILE
+      WHILE #M < 1
+        #M := #M + 12
+        #Y := #Y - 1
+      END-WHILE
+    END-IF
+    PERFORM DAYS-IN-MONTH #Y #M #DAYS-IN-M
+    IF #D > #DAYS-IN-M
+      #D := #DAYS-IN-M
+    END-IF
+    #TMP := #Y * 10000 + #M * 100 + #D
+    MOVE EDITED #TMP (EM=YYYYMMDD) TO #OUT-DT
+  NONE VALUE
+    #RC := #RC-INVALID-DATE
+END-DECIDE
+*
+DEFINE SUBROUTINE DAYS-IN-MONTH
+1 #YR                  (I4)
+1 #MO                  (I4)
+1 #OUT                 (I2)
+DECIDE ON FIRST VALUE OF #MO
+  VALUE 1, 3, 5, 7, 8, 10, 12   #OUT := 31
+  VALUE 4, 6, 9, 11             #OUT := 30
+  VALUE 2
+    IF #YR MOD 4 = 0 AND ( #YR MOD 100 NE 0 OR #YR MOD 400 = 0 )
+      #OUT := 29
+    ELSE
+      #OUT := 28
+    END-IF
+  NONE VALUE
+    #OUT := 0
+END-DECIDE
+END-SUBROUTINE
+*
+END

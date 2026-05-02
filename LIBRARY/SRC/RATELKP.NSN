@@ -1,0 +1,70 @@
+************************************************************************
+* RATELKP  -  Rate-sheet lookup with effective-date binding & band
+*
+* CALLNAT 'RATELKP' #PROD #CCY #TENOR-M #PRINCIPAL #EFF-DT
+*                   #RATE #DC #CMP #RC
+*
+* Picks the most recent RATESHT row with:
+*   PRODUCT-CODE = #PROD
+*   CCY          = #CCY
+*   TENOR-MONTHS = #TENOR-M  (or 0 if call-deposit)
+*   EFF-FROM    <= #EFF-DT < EFF-TO
+*   BAND-MIN    <= #PRINCIPAL <= BAND-MAX
+*
+* Returns #RC = #RC-NO-RATE if no row is found.
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #PROD                (A6)
+1 #CCY                 (A3)
+1 #TENOR-M             (N3)
+1 #PRINCIPAL           (P11.2)
+1 #EFF-DT              (D)
+1 #RATE                (P3.5)
+1 #DC                  (A2)
+1 #CMP                 (N2)
+1 #RC                  (N4)
+LOCAL
+1 R VIEW OF RATESHT
+  2 PRODUCT-CODE
+  2 CCY
+  2 TENOR-MONTHS
+  2 BAND-MIN
+  2 BAND-MAX
+  2 EFF-FROM
+  2 EFF-TO
+  2 NOMINAL-RATE
+  2 DAYCNT-CONV
+  2 COMPOUND-FREQ
+1 #FOUND               (L)
+INCLUDE ERRCDS
+END-DEFINE
+*
+#FOUND := FALSE
+#RC := #RC-NO-RATE
+*
+READ R BY PRODUCT-CODE STARTING FROM #PROD
+  IF PRODUCT-CODE NE #PROD
+    ESCAPE BOTTOM
+  END-IF
+  IF CCY NE #CCY
+    ESCAPE TOP
+  END-IF
+  IF TENOR-MONTHS NE #TENOR-M
+    ESCAPE TOP
+  END-IF
+  IF EFF-FROM > #EFF-DT OR EFF-TO < #EFF-DT
+    ESCAPE TOP
+  END-IF
+  IF #PRINCIPAL < BAND-MIN OR #PRINCIPAL > BAND-MAX
+    ESCAPE TOP
+  END-IF
+  #RATE := NOMINAL-RATE
+  #DC   := DAYCNT-CONV
+  #CMP  := COMPOUND-FREQ
+  #RC   := #RC-OK
+  #FOUND := TRUE
+  ESCAPE BOTTOM
+END-READ
+*
+END

@@ -1,0 +1,80 @@
+************************************************************************
+* POSTGL  -  Outbound posting to general-ledger engine
+*
+* Builds a balanced (Dr / Cr) journal pair and CALLNATs into the GL
+* posting facade GLPOST (delivered by the GL team in library FNGL).
+*
+* Account derivation:
+*   - liability side : products map to the bank's deposit-liability
+*     ledger (e.g. CDFR12 -> 23110.EUR)
+*   - P&L side       : interest expense is booked to 51210.<ccy>
+*   - WHT collected  : booked to tax-payable 23910.<ccy>
+*
+* The facade signature (per FNGL R8):
+*    CALLNAT 'GLPOST' #JE-HEADER #JE-LINES(*) #RC
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #DEP-ID              (A12)
+1 #EVENT-TYPE          (A4)
+1 #AMOUNT              (P9.2)
+1 #CCY                 (A3)
+1 #RC                  (N4)
+LOCAL USING DEPGDA
+LOCAL
+1 #JE-HEADER
+  2 #JE-DATE           (D)
+  2 #JE-CCY            (A3)
+  2 #JE-DESC           (A60)
+  2 #JE-SOURCE         (A4)
+1 #JE-LINES (10)
+  2 #ACCT              (A12)
+  2 #DR-CR             (A1)
+  2 #AMT               (P15.2)
+  2 #NARR              (A40)
+1 #LIAB-ACCT           (A12)
+1 #EXP-ACCT            (A12)
+1 #LINE-COUNT          (I2)
+INCLUDE ERRCDS
+INCLUDE CONST
+END-DEFINE
+*
+#RC := #RC-OK
+#JE-HEADER.#JE-DATE   := #BUSINESS-DATE
+#JE-HEADER.#JE-CCY    := #CCY
+#JE-HEADER.#JE-SOURCE := 'DEPM'
+COMPRESS 'DEP' #DEP-ID #EVENT-TYPE INTO #JE-HEADER.#JE-DESC
+*
+COMPRESS '23110' #CCY INTO #LIAB-ACCT LEAVING NO
+COMPRESS '51210' #CCY INTO #EXP-ACCT  LEAVING NO
+*
+DECIDE ON FIRST VALUE OF #EVENT-TYPE
+  VALUE #EV-ACCR
+    /* interest accrual: Dr expense / Cr deposit liability */
+    #JE-LINES(1).#ACCT  := #EXP-ACCT
+    #JE-LINES(1).#DR-CR := 'D'
+    #JE-LINES(1).#AMT   := #AMOUNT
+    #JE-LINES(2).#ACCT  := #LIAB-ACCT
+    #JE-LINES(2).#DR-CR := 'C'
+    #JE-LINES(2).#AMT   := #AMOUNT
+    #LINE-COUNT := 2
+  VALUE #EV-MATR, #EV-EWDR, #EV-CLOS
+    /* payout: Dr deposit liability / Cr cash clearing */
+    #JE-LINES(1).#ACCT  := #LIAB-ACCT
+    #JE-LINES(1).#DR-CR := 'D'
+    #JE-LINES(1).#AMT   := #AMOUNT
+    #JE-LINES(2).#ACCT  := '11900.CASH'
+    #JE-LINES(2).#DR-CR := 'C'
+    #JE-LINES(2).#AMT   := #AMOUNT
+    #LINE-COUNT := 2
+  VALUE #EV-CAPL, #EV-ROLL, #EV-OPEN, #EV-PART
+    /* no GL impact - balance-sheet neutral, principal already booked */
+    ESCAPE ROUTINE
+  NONE VALUE
+    #RC := #RC-INTERNAL
+    ESCAPE ROUTINE
+END-DECIDE
+*
+CALLNAT 'GLPOST' #JE-HEADER #JE-LINES(1:#LINE-COUNT) #RC
+*
+END

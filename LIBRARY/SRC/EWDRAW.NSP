@@ -1,0 +1,54 @@
+************************************************************************
+* EWDRAW  -  Early-withdrawal teller back-end (online)
+*
+* Driven from MAP DEPENT or invoked by REST adapter NXSREST.
+* Authenticates the operator, then calls PENALTY.
+*
+* Input:  #IN-DEP-ID  #IN-AMT  #IN-OPER  #IN-PASS
+* Output: #OUT-PEN  #OUT-NET  #OUT-MSG
+************************************************************************
+DEFINE DATA
+LOCAL USING DEPGDA
+LOCAL
+1 #IN-DEP-ID           (A12)
+1 #IN-AMT              (P9.2)
+1 #IN-OPER             (A8)
+1 #IN-PASS             (A20)
+1 #OUT-PEN             (P9.2)
+1 #OUT-NET             (P9.2)
+1 #OUT-MSG             (A72)
+1 #RC                  (N4)
+INCLUDE ERRCDS
+END-DEFINE
+*
+INPUT 'Deposit  : ' #IN-DEP-ID  /
+      'Amount   : ' #IN-AMT     /
+      'Operator : ' #IN-OPER    /
+      'Password : ' #IN-PASS (AD=N)
+*
+CALLNAT 'AUTHCHK' #IN-OPER #IN-PASS 'EWDR' #RC
+IF #RC NE #RC-OK
+  #OUT-MSG := 'Authorisation denied'
+  ESCAPE ROUTINE
+END-IF
+*
+#OPER-ID := #IN-OPER
+#SYS-USER := #IN-OPER
+*
+CALLNAT 'PENALTY' #IN-DEP-ID #IN-AMT #BUSINESS-DATE
+                  #OUT-PEN #OUT-NET #RC
+*
+DECIDE ON FIRST VALUE OF #RC
+  VALUE #RC-OK
+    COMPRESS 'Penalty' #OUT-PEN '   Net' #OUT-NET INTO #OUT-MSG
+  VALUE #RC-EWD-NOT-ALLOWED
+    #OUT-MSG := 'Early withdrawal not permitted on this product'
+  VALUE #RC-NOT-FOUND
+    #OUT-MSG := 'Deposit not found'
+  NONE VALUE
+    COMPRESS 'Failed RC=' #RC INTO #OUT-MSG
+END-DECIDE
+*
+WRITE #OUT-MSG
+*
+END

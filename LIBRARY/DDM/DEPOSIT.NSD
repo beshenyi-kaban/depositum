@@ -1,0 +1,32 @@
+* DDM - DEPOSIT (term-deposit master)
+* DB 012 FILE 071
+* Updated 2025-11-09 by J.HALLER (TR-IT)
+*
+T L DB Name              F Length S D  Remark
+- - -- ----------------- - ------ - -  -------------------------------
+  1    DEPOSIT-ID        A      12     /* DESCRIPTOR  primary key
+  1    CUSTOMER-ID       A      10     /* DESCRIPTOR  FK -> CUSTOMER
+  1    BRANCH-CODE       A       4
+  1    PRODUCT-CODE      A       6     /* e.g. CDFR12  FXD24M  CALL
+  1    CCY               A       3     /* ISO-4217
+  1    PRINCIPAL         P       9.2   /* booked principal in CCY
+  1    ACCRUED-INT       P      11.4   /* accrued, not yet capitalised
+  1    INT-RATE          P       3.5   /* nominal annual, e.g. 0.04250
+  1    DAYCNT-CONV       A       2     /* 60=ACT/360 65=ACT/365F 30=30E/360 AA=ACT/ACT
+  1    COMPOUND-FREQ     N       2     /* periods per year, 0 = simple
+  1    OPEN-DATE         D
+  1    MATURITY-DATE     D
+  1    LAST-ACCR-DATE    D              /* date through which interest has accrued
+  1    ROLLOVER-FLAG     A       1     /* Y/N
+  1    EARLY-WD-ALLOWED  A       1     /* Y/N
+  1    PENALTY-BPS       N       4     /* basis points (e.g. 0125 = 1.25%)
+  1    STATUS            A       1     /* O=open M=matured C=closed F=frozen
+  1    OPENED-BY-USER    A       8
+  1    LAST-UPD-USER     A       8
+  1    LAST-UPD-TS       T              /* timestamp (1/10 second)
+  1    RESIDENCY-CODE    A       2     /* ISO country, drives WHT band
+  1    TAX-EXEMPT-FLAG   A       1
+  1    TIN               A      14     /* taxpayer ID (clear)
+  1    ROLL-PRODUCT-CODE A       6     /* product to use on auto-rollover
+  1    CHAIN-HASH        A      40     /* SHA-1 of prev image, hex
+* end of DDM

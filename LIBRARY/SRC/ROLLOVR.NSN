@@ -1,0 +1,90 @@
+************************************************************************
+* ROLLOVR  -  Maturity processing & auto-rollover
+*
+* For a deposit whose MATURITY-DATE = #BUSINESS-DATE:
+*   1. capitalise outstanding ACCRUED-INT into PRINCIPAL
+*   2. if ROLLOVER-FLAG = 'Y':
+*        - look up the current rate-sheet entry for ROLL-PRODUCT-CODE,
+*          tenor = original tenor (months between OPEN-DATE & MATURITY)
+*        - set INT-RATE := new sheet rate
+*        - shift OPEN-DATE := MATURITY-DATE
+*          MATURITY-DATE  := MATURITY-DATE + tenor months
+*        - keep PRINCIPAL (now including capitalised interest)
+*      else:
+*        - mark STATUS := 'M', leave for payout
+*
+* Author : J.HALLER 2024-10-21
+************************************************************************
+DEFINE DATA
+PARAMETER
+1 #DEP-ID              (A12)
+1 #RC                  (N4)
+LOCAL USING DEPGDA
+LOCAL
+1 DEPOSIT VIEW OF DEPOSIT
+  2 DEPOSIT-ID
+  2 PRINCIPAL
+  2 ACCRUED-INT
+  2 INT-RATE
+  2 DAYCNT-CONV
+  2 COMPOUND-FREQ
+  2 OPEN-DATE
+  2 MATURITY-DATE
+  2 LAST-ACCR-DATE
+  2 ROLLOVER-FLAG
+  2 ROLL-PRODUCT-CODE
+  2 PRODUCT-CODE
+  2 CCY
+  2 STATUS
+1 #TENOR-M             (N3)
+1 #NEW-RATE            (P3.5)
+1 #NEW-DC              (A2)
+1 #NEW-CMP             (N2)
+1 #ACCR-RND            (P9.2)
+1 #NEW-MAT             (D)
+INCLUDE ERRCDS
+INCLUDE CONST
+END-DEFINE
+*
+#RC := #RC-OK
+*
+FIND (1) DEPOSIT WITH DEPOSIT-ID = #DEP-ID
+  IF NO RECORDS FOUND
+    #RC := #RC-NOT-FOUND
+    ESCAPE ROUTINE
+  END-NOREC
+  *
+  /* tenor in whole months (rounded down) */
+  #TENOR-M := ( MATURITY-DATE - OPEN-DATE ) / 30
+  *
+  /* capitalise any outstanding accrued interest                     */
+  CALLNAT 'ROUND' ACCRUED-INT CCY #ACCR-RND #RC
+  PRINCIPAL    := PRINCIPAL + #ACCR-RND
+  ACCRUED-INT  := 0
+  *
+  IF ROLLOVER-FLAG = 'Y'
+    CALLNAT 'RATELKP' ROLL-PRODUCT-CODE CCY #TENOR-M PRINCIPAL
+                      OPEN-DATE          /* effective date of original */
+                      #NEW-RATE #NEW-DC #NEW-CMP #RC
+    IF #RC NE #RC-OK
+      ESCAPE ROUTINE
+    END-IF
+    INT-RATE      := #NEW-RATE
+    DAYCNT-CONV   := #NEW-DC
+    COMPOUND-FREQ := #NEW-CMP
+    PRODUCT-CODE  := ROLL-PRODUCT-CODE
+    OPEN-DATE     := MATURITY-DATE
+    CALLNAT 'DATEADD' MATURITY-DATE #TENOR-M 'M' #NEW-MAT #RC
+    MATURITY-DATE := #NEW-MAT
+    LAST-ACCR-DATE := OPEN-DATE
+    UPDATE
+    CALLNAT 'AUDITLG' #DEP-ID #EV-ROLL PRINCIPAL CCY 'AUTO ROLLOVER' #RC
+  ELSE
+    STATUS := 'M'
+    UPDATE
+    CALLNAT 'AUDITLG' #DEP-ID #EV-MATR PRINCIPAL CCY 'MATURED' #RC
+  END-IF
+END-FIND
+END OF TRANSACTION
+*
+END

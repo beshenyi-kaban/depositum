@@ -1,0 +1,28 @@
+* GDA - DEPGDA  (global data area, shared by all DEPOSITUM modules)
+*
+DEFINE DATA GLOBAL
+1 #ENV
+  2 #BANK-BIC          (A11)
+  2 #BASE-CCY          (A3)         /* booking currency, default EUR
+  2 #BUSINESS-DATE     (D)          /* set by NIGHTLY.S005, never EQ today on z/OS
+  2 #PREV-BUS-DATE     (D)
+  2 #SYS-USER          (A8)
+  2 #DEBUG-LEVEL       (N1)         /* 0..3 ; 3 prints PII
+*
+1 #SESSION
+  2 #OPER-ID           (A8)
+  2 #OPER-ROLE         (A4)         /* TLR1 TLR2 SUPV BACK ADMN
+  2 #BRANCH            (A4)
+  2 #TRACE-ID          (A36)
+*
+1 #ROUND-CTX                         /* set per-currency by ROUND module
+  2 #MINOR-UNITS       (N1)          /* 0 (JPY) 2 (EUR/USD) 3 (KWD/BHD)
+  2 #ROUND-MODE        (A1)          /* H = half-up, B = banker's
+*
+1 #LAST-CHAIN-HASH     (A40)
+*
+1 #ERROR-AREA
+  2 #RC                (N4)
+  2 #ERR-MSG           (A72)
+*
+END-DEFINE
